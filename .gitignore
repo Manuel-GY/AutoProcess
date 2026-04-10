@@ -1,0 +1,18 @@
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Distribution / packaging
+dist/
+build/
+*.spec
+
+# Excel files (reports and temporary data)
+*.xlsx
+
+# Local environment
+.venv/
+env/
+venv/
+.env

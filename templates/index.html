@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>AutoProcess | Manuel Rivera</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        body { background-color: #0b0e14; color: #adbac7; font-family: 'Segoe UI', sans-serif; }
+        .dashboard-container { background-color: #161b22; border: 1px solid #30363d; border-radius: 8px; }
+        .form-control { background-color: #0d1117 !important; border: 1px solid #30363d !important; color: white !important; }
+        .tabla-blanca { background-color: #ffffff !important; color: #000000 !important; }
+        .nombre-proyecto { color: #000000 !important; font-weight: 800 !important; text-transform: uppercase; font-size: 0.9rem; }
+        .text-cierre { color: #000000 !important; font-weight: 900; }
+        .monto-destacado { color: #198754 !important; font-weight: bold; font-size: 0.9rem; }
+        .badge-dias { background-color: #f1c40f !important; color: #000 !important; padding: 2px 6px; border-radius: 4px; font-weight: 900; font-size: 0.75rem; }
+        thead th { background-color: #21262d !important; color: #ffffff !important; text-transform: uppercase; font-size: 0.75rem; }
+        .footer-credit { font-size: 0.8rem; color: #768390; text-align: center; margin-top: 20px; padding-top: 10px; border-top: 1px solid #30363d; }
+    </style>
+</head>
+<body>
+    <div class="container-fluid px-5 py-4">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h2 class="text-white">⚙️ AUTOPROCESS <span class="fs-6 text-success">| Manuel Rivera</span></h2>
+            {% if resultados %}
+            <a href="/descargar" class="btn btn-outline-success btn-lg fw-bold shadow-sm">📥 EXPORTAR A EXCEL</a>
+            {% endif %}
+        </div>
+
+        {% with messages = get_flashed_messages(with_categories=true) %}
+          {% if messages %}{% for category, message in messages %}
+            <div class="alert alert-{{ category }} alert-dismissible fade show bg-dark text-white border-0" role="alert">
+                {{ message }}
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="alert"></button>
+            </div>
+          {% endfor %}{% endif %}
+        {% endwith %}
+
+        <div class="dashboard-container p-4 mb-4 shadow">
+            <form id="search-form" class="row g-3">
+                <div class="col-md-2"><label class="small fw-bold text-secondary">DESDE</label><input type="date" id="fecha_inicio" class="form-control" required></div>
+                <div class="col-md-2"><label class="small fw-bold text-secondary">HASTA</label><input type="date" id="fecha_fin" class="form-control" required></div>
+                <div class="col-md-2"><label class="small fw-bold text-secondary">CIERRE MÁX</label><input type="date" id="fecha_cierre_max" class="form-control"></div>
+                <div class="col-md-4"><label class="small fw-bold text-secondary">CONCEPTOS</label><input type="text" id="palabras" class="form-control" placeholder="cancha, pintura, pasto" required></div>
+                <div class="col-md-2 d-flex align-items-end">
+                    <button type="submit" id="btn-submit" class="btn btn-success w-100 fw-bold">BUSCAR</button>
+                </div>
+            </form>
+
+            <div id="progress-container" class="mt-4" style="display: none;">
+                <div class="d-flex justify-content-between mb-1">
+                    <small class="text-info fw-bold" id="progress-text">Iniciando escáner...</small>
+                    <small class="text-info fw-bold" id="progress-percent">0%</small>
+                </div>
+                <div class="progress" style="height: 25px; background-color: #21262d;">
+                    <div id="progress-bar" class="progress-bar progress-bar-striped progress-bar-animated bg-success" role="progressbar" style="width: 0%; font-weight: bold;"></div>
+                </div>
+            </div>
+
+            <div class="footer-credit">Desarrollado por <strong>Manuel Rivera</strong> | AutoProcess 2026</div>
+        </div>
+
+        {% if resultados is defined and resultados|length > 0 %}
+        <div class="mb-3"><input type="text" id="filtroTabla" class="form-control" style="border: 2px solid #f1c40f !important;" placeholder="🔍 FILTRAR EN RESULTADOS..."></div>
+        <div class="shadow-lg rounded overflow-hidden">
+            <table class="table tabla-blanca mb-0" id="tablaDatos">
+                <thead>
+                    <tr>
+                        <th class="ps-3">RESPONSABLE / REGIÓN</th>
+                        <th style="width: 40%;">PROYECTO</th>
+                        <th class="monto-destacado">MONTO</th>
+                        <th>FECHA CIERRE</th>
+                        <th class="pe-3 text-center">LINK</th>
+                    </tr>
+                </thead>
+                <tbody id="cuerpoTabla">
+                    {% for r in resultados %}
+                    <tr>
+                        <td class="ps-3">
+                            <span class="small fw-bold text-secondary">{{ r.RESPONSABLE }}</span><br>
+                            <span class="small fw-bold text-primary">{{ r.REGIÓN }}</span>
+                        </td>
+                        <td><span class="nombre-proyecto">{{ r.NOMBRE_PROYECTO }}</span> <br><small class="text-muted">{{ r.ID_LICITACION }}</small></td>
+                        <td class="monto-destacado">{{ r.MONTO }}</td>
+                        <td>
+                            <div class="text-cierre">{{ r.FECHA_CIERRE }}</div>
+                            <span class="badge-dias">FALTAN {{ r.DIAS_RESTANTES }} DÍAS</span>
+                        </td>
+                        <td class="pe-3 text-center"><a href="{{ r.LINK_DIRECTO }}" target="_blank" class="btn btn-sm btn-outline-dark fw-bold">VER FICHA</a></td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% endif %}
+    </div>
+
+    <script>
+        document.getElementById('search-form').onsubmit = function(event) {
+            event.preventDefault(); // Evita que la página recargue inmediatamente
+            
+            let fInicio = document.getElementById('fecha_inicio').value;
+            let fFin = document.getElementById('fecha_fin').value;
+            let fMax = document.getElementById('fecha_cierre_max').value;
+            let pal = document.getElementById('palabras').value;
+            
+            let difDias = Math.ceil((new Date(fFin) - new Date(fInicio)) / (1000 * 3600 * 24));
+            if (difDias > 15) {
+                alert("⚠️ ERROR: Rango máximo de 15 días."); return;
+            }
+
+            // Mostrar la barra
+            document.getElementById('btn-submit').disabled = true;
+            document.getElementById('progress-container').style.display = 'block';
+            document.getElementById('tablaDatos') ? document.getElementById('tablaDatos').style.display = 'none' : null;
+
+            // Enviar los datos por detrás a Python
+            fetch('/iniciar', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({fecha_inicio: fInicio, fecha_fin: fFin, fecha_cierre_max: fMax, palabras: pal})
+            })
+            .then(response => response.json())
+            .then(data => {
+                let taskId = data.task_id;
+                
+                // Empezar a preguntar a Python "¿Cómo vas?" cada medio segundo
+                let interval = setInterval(function() {
+                    fetch('/estado/' + taskId)
+                    .then(r => r.json())
+                    .then(status => {
+                        document.getElementById('progress-bar').style.width = status.progress + '%';
+                        document.getElementById('progress-percent').innerText = status.progress + '%';
+                        document.getElementById('progress-text').innerText = status.msg;
+                        
+                        // Si terminó, redireccionar a la pantalla de resultados
+                        if (status.done) {
+                            clearInterval(interval);
+                            window.location.href = '/resultados/' + taskId;
+                        }
+                    });
+                }, 500);
+            });
+        };
+
+        let f = document.getElementById('filtroTabla');
+        if(f) {
+            f.addEventListener('keyup', function() {
+                let filtro = this.value.toUpperCase();
+                let filas = document.getElementById('cuerpoTabla').getElementsByTagName('tr');
+                for (let i = 0; i < filas.length; i++) {
+                    filas[i].style.display = (filas[i].innerText.toUpperCase().indexOf(filtro) > -1) ? "" : "none";
+                }
+            });
+        }
+    </script>
+</body>
+</html>
